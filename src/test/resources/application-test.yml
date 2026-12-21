@@ -1,5 +1,5 @@
 spring:
   r2dbc:
-    url: r2dbc:h2:mem:///tecnologia_db;MODE=MySQL;DB_CLOSE_DELAY=-1
+    url: r2dbc:h2:mem:///tecnologia_db;MODE=MySQL;CASE_INSENSITIVE_IDENTIFIERS=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password: ""

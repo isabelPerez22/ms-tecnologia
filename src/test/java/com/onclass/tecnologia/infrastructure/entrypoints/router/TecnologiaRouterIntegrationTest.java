@@ -1,0 +1,131 @@
+package com.onclass.tecnologia.infrastructure.entrypoints.router;
+
+import com.onclass.tecnologia.domain.enums.TechnicalMessage;
+import com.onclass.tecnologia.domain.model.Tecnologia;
+import com.onclass.tecnologia.infrastructure.adapters.persistence.repository.TecnologiaRepository;
+import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaRequest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.test.StepVerifier;
+
+import static com.onclass.tecnologia.infrastructure.entrypoints.router.TecnologiaRouter.TECNOLOGIAS_PATH;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class TecnologiaRouterIntegrationTest {
+
+    private static final String NOMBRE = "Java";
+    private static final String DESCRIPCION = "Lenguaje de programación orientado a objetos";
+
+    @Autowired
+    private ApplicationContext applicationContext;
+
+    @Autowired
+    private TecnologiaRepository tecnologiaRepository;
+
+    private WebTestClient webTestClient;
+
+    @BeforeEach
+    void setUp() {
+        webTestClient = WebTestClient.bindToApplicationContext(applicationContext).build();
+        StepVerifier.create(tecnologiaRepository.deleteAll()).verifyComplete();
+    }
+
+    @Test
+    void registrarTecnologia_conDatosValidos_responde201ConElRecursoYLoPersiste() {
+        // When
+        registrar(new TecnologiaRequest("  " + NOMBRE + "  ", DESCRIPCION))
+                // Then
+                .expectStatus().isCreated()
+                .expectHeader().valueMatches(HttpHeaders.LOCATION, ".*" + TECNOLOGIAS_PATH + "/\\d+$")
+                .expectBody()
+                .jsonPath("$.id").isNumber()
+                .jsonPath("$.nombre").isEqualTo(NOMBRE)
+                .jsonPath("$.descripcion").isEqualTo(DESCRIPCION);
+
+        StepVerifier.create(tecnologiaRepository.existsByNombreIgnoreCase(NOMBRE))
+                .expectNext(true)
+                .verifyComplete();
+    }
+
+    @Test
+    void registrarTecnologia_conNombreRepetidoEnOtrasMayusculas_responde409() {
+        // Given
+        registrar(new TecnologiaRequest(NOMBRE, DESCRIPCION)).expectStatus().isCreated();
+
+        // When / Then
+        verificarError(registrar(new TecnologiaRequest(NOMBRE.toUpperCase(), DESCRIPCION)),
+                TechnicalMessage.TECNOLOGIA_ALREADY_EXISTS);
+    }
+
+    @Test
+    void registrarTecnologia_conNombreVacio_responde400() {
+        verificarError(registrar(new TecnologiaRequest("", DESCRIPCION)), TechnicalMessage.INVALID_NOMBRE);
+    }
+
+    @Test
+    void registrarTecnologia_conNombreQueSuperaElMaximo_responde400() {
+        String nombreLargo = "a".repeat(Tecnologia.LONGITUD_MAXIMA_NOMBRE + 1);
+        verificarError(registrar(new TecnologiaRequest(nombreLargo, DESCRIPCION)), TechnicalMessage.INVALID_NOMBRE);
+    }
+
+    @Test
+    void registrarTecnologia_sinDescripcion_responde400() {
+        verificarError(registrar(new TecnologiaRequest(NOMBRE, null)), TechnicalMessage.INVALID_DESCRIPCION);
+    }
+
+    @Test
+    void registrarTecnologia_conDescripcionQueSuperaElMaximo_responde400() {
+        String descripcionLarga = "a".repeat(Tecnologia.LONGITUD_MAXIMA_DESCRIPCION + 1);
+        verificarError(registrar(new TecnologiaRequest(NOMBRE, descripcionLarga)), TechnicalMessage.INVALID_DESCRIPCION);
+    }
+
+    @Test
+    void registrarTecnologia_sinCuerpo_responde400() {
+        verificarError(webTestClient.post().uri(TECNOLOGIAS_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange(), TechnicalMessage.INVALID_REQUEST);
+    }
+
+    @Test
+    void registrarTecnologia_conJsonMalformado_responde400() {
+        verificarError(webTestClient.post().uri(TECNOLOGIAS_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"nombre\": ")
+                .exchange(), TechnicalMessage.INVALID_REQUEST);
+    }
+
+    @Test
+    void documentacionOpenApi_exponeLaOperacionRegistrarTecnologia() {
+        webTestClient.get().uri("/v3/api-docs")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].post.operationId").isEqualTo("registrarTecnologia")
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].post.responses['201']").exists()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].post.responses['400']").exists()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].post.responses['409']").exists();
+    }
+
+    private WebTestClient.ResponseSpec registrar(TecnologiaRequest request) {
+        return webTestClient.post().uri(TECNOLOGIAS_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .exchange();
+    }
+
+    private static void verificarError(WebTestClient.ResponseSpec respuesta, TechnicalMessage esperado) {
+        respuesta.expectStatus().isEqualTo(esperado.getHttpStatus())
+                .expectBody()
+                .jsonPath("$.code").isEqualTo(esperado.getCode())
+                .jsonPath("$.message").isEqualTo(esperado.getMessage())
+                .jsonPath("$.timestamp").exists();
+    }
+}
