@@ -1,0 +1,28 @@
+services:
+  mysql:
+    image: mysql:8
+    container_name: onclass-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      # 127.0.0.1 fuerza TCP: evita un "healthy" prematuro durante la inicialización
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+      interval: 10s
+      retries: 5
+
+  mongo:
+    image: mongo:7
+    container_name: onclass-mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+volumes:
+  mysql_data:
+  mongo_data:
