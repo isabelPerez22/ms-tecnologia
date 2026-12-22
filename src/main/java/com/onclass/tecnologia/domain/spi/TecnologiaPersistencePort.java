@@ -19,4 +19,9 @@ public interface TecnologiaPersistencePort {
      * Busca en una sola consulta las tecnologías con los ids dados; los que no existen se omiten.
      */
     Flux<Tecnologia> findAllByIds(List<Long> ids);
+
+    /**
+     * Elimina en una sola sentencia y transacción las tecnologías con los ids dados; los que no existen se ignoran.
+     */
+    Mono<Void> deleteAllByIds(List<Long> ids);
 }

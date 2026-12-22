@@ -18,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.test.StepVerifier;
 
@@ -41,6 +42,9 @@ class TecnologiaRouterIntegrationTest {
 
     @Autowired
     private TecnologiaRepository tecnologiaRepository;
+
+    @Autowired
+    private DatabaseClient databaseClient;
 
     private WebTestClient webTestClient;
 
@@ -203,6 +207,88 @@ class TecnologiaRouterIntegrationTest {
     }
 
     @Test
+    void eliminarTecnologiasPorIds_conIdsExistentes_responde204YBorraSoloLasIndicadas() {
+        // Given
+        long idJava = guardar(NOMBRE);
+        long idPython = guardar("Python");
+        long idGo = guardar("Go");
+
+        // When
+        eliminar(idJava + "," + idPython)
+                // Then
+                .expectStatus().isNoContent()
+                .expectBody().isEmpty();
+        verificarIdsPersistidos(idGo);
+    }
+
+    @Test
+    void eliminarTecnologiasPorIds_repetida_responde204AmbasVeces() {
+        // Given
+        String id = String.valueOf(guardar(NOMBRE));
+
+        // When / Then
+        eliminar(id).expectStatus().isNoContent();
+        eliminar(id).expectStatus().isNoContent();
+        verificarIdsPersistidos();
+    }
+
+    @Test
+    void eliminarTecnologiasPorIds_conAlgunIdInexistente_responde204YBorraLasExistentes() {
+        // Given
+        long id = guardar(NOMBRE);
+
+        // When / Then
+        eliminar(id + "," + ID_INEXISTENTE).expectStatus().isNoContent();
+        verificarIdsPersistidos();
+    }
+
+    @Test
+    void eliminarTecnologiasPorIds_cuandoUnaNoSePuedeBorrar_responde500YNoBorraNinguna() {
+        // Given
+        long idLibre = guardar(NOMBRE);
+        long idReferenciada = guardar("Python");
+        ejecutarSql("INSERT INTO capacidad_tecnologias (id_capacidad, id_tecnologia) VALUES (1, " + idReferenciada + ")");
+
+        try {
+            // When / Then
+            verificarError(eliminar(idLibre + "," + idReferenciada), TechnicalMessage.INTERNAL_ERROR);
+            verificarIdsPersistidos(idLibre, idReferenciada);
+        } finally {
+            ejecutarSql("DELETE FROM capacidad_tecnologias");
+        }
+    }
+
+    @Test
+    void eliminarTecnologiasPorIds_sinParametroIds_responde400YNoBorra() {
+        // Given
+        long id = guardar(NOMBRE);
+
+        // When / Then
+        verificarError(webTestClient.delete().uri(TECNOLOGIAS_PATH).exchange(), TechnicalMessage.INVALID_IDS);
+        verificarIdsPersistidos(id);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "1,abc", "1,,2", "1,", "1.5", "9223372036854775808"})
+    void eliminarTecnologiasPorIds_conIdsVaciosONoNumericos_responde400(String ids) {
+        verificarError(eliminar(ids), TechnicalMessage.INVALID_IDS);
+    }
+
+    @Test
+    void documentacionOpenApi_exponeLaOperacionEliminarTecnologiasPorIdsComoUsoInterno() {
+        webTestClient.get().uri("/v3/api-docs")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].delete.operationId").isEqualTo("eliminarTecnologiasPorIds")
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].delete.description")
+                .value(String.class, descripcion -> assertThat(descripcion).contains("Uso interno"))
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].delete.parameters[0].name").isEqualTo(PARAMETRO_IDS)
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].delete.responses['204']").exists()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].delete.responses['400']").exists();
+    }
+
+    @Test
     void documentacionOpenApi_exponeLaOperacionConsultarTecnologiasPorIds() {
         webTestClient.get().uri("/v3/api-docs")
                 .exchange()
@@ -237,6 +323,22 @@ class TecnologiaRouterIntegrationTest {
         return webTestClient.get()
                 .uri(uri -> uri.path(TECNOLOGIAS_PATH).queryParam(PARAMETRO_IDS, ids).build())
                 .exchange();
+    }
+
+    private WebTestClient.ResponseSpec eliminar(String ids) {
+        return webTestClient.delete()
+                .uri(uri -> uri.path(TECNOLOGIAS_PATH).queryParam(PARAMETRO_IDS, ids).build())
+                .exchange();
+    }
+
+    private void verificarIdsPersistidos(Long... esperados) {
+        StepVerifier.create(tecnologiaRepository.findAll().map(TecnologiaEntity::id).collectList())
+                .assertNext(ids -> assertThat(ids).containsExactlyInAnyOrder(esperados))
+                .verifyComplete();
+    }
+
+    private void ejecutarSql(String sql) {
+        StepVerifier.create(databaseClient.sql(sql).then()).verifyComplete();
     }
 
     private long guardar(String nombre) {

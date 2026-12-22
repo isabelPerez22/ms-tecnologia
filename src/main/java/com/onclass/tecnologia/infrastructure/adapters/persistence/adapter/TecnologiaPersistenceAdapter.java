@@ -41,6 +41,11 @@ public class TecnologiaPersistenceAdapter implements TecnologiaPersistencePort {
                 .map(tecnologiaEntityMapper::toModel);
     }
 
+    @Override
+    public Mono<Void> deleteAllByIds(List<Long> ids) {
+        return tecnologiaRepository.deleteAllById(ids);
+    }
+
     private BusinessException aNombreDuplicado(DuplicateKeyException error) {
         log.warn("La base de datos rechazó una tecnología con nombre duplicado", error);
         return new BusinessException(TechnicalMessage.TECNOLOGIA_ALREADY_EXISTS);

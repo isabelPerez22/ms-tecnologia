@@ -92,12 +92,42 @@ public class TecnologiaRouter {
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                                     @ApiResponse(responseCode = "500", description = "Error interno",
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                            })),
+            @RouterOperation(
+                    path = TECNOLOGIAS_PATH,
+                    method = RequestMethod.DELETE,
+                    produces = MediaType.APPLICATION_JSON_VALUE,
+                    beanClass = TecnologiaHandler.class,
+                    beanMethod = "eliminarTecnologiasPorIds",
+                    operation = @Operation(
+                            operationId = "eliminarTecnologiasPorIds",
+                            summary = "Eliminar tecnologías por ids (uso interno)",
+                            description = "Uso interno: lo consume ms-capacidad, no está pensado para clientes externos. "
+                                    + "Elimina todas las tecnologías indicadas en una sola transacción. "
+                                    + "Es idempotente: los ids que no existen se ignoran.",
+                            tags = {TAG_TECNOLOGIAS},
+                            parameters = @Parameter(
+                                    name = TecnologiaHandler.PARAMETRO_IDS,
+                                    in = ParameterIn.QUERY,
+                                    required = true,
+                                    description = "Ids separados por comas",
+                                    example = "1,2",
+                                    explode = Explode.FALSE,
+                                    array = @ArraySchema(schema = @Schema(type = "integer", format = "int64"))),
+                            responses = {
+                                    @ApiResponse(responseCode = "204", description = "Tecnologías eliminadas o ya inexistentes",
+                                            content = @Content),
+                                    @ApiResponse(responseCode = "400", description = "Parámetro ids ausente, vacío o no numérico",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "500", description = "Error interno",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
                             }))
     })
     public RouterFunction<ServerResponse> tecnologiaRoutes(TecnologiaHandler tecnologiaHandler) {
         return RouterFunctions.route()
                 .POST(TECNOLOGIAS_PATH, tecnologiaHandler::registrarTecnologia)
                 .GET(TECNOLOGIAS_PATH, tecnologiaHandler::consultarTecnologiasPorIds)
+                .DELETE(TECNOLOGIAS_PATH, tecnologiaHandler::eliminarTecnologiasPorIds)
                 .build();
     }
 }

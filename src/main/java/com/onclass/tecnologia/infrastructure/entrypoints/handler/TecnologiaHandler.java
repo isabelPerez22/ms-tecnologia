@@ -49,6 +49,13 @@ public class TecnologiaHandler {
                 .onErrorResume(errorHandlerUtil::handle);
     }
 
+    public Mono<ServerResponse> eliminarTecnologiasPorIds(ServerRequest request) {
+        return leerIds(request)
+                .flatMap(tecnologiaServicePort::eliminarTecnologiasPorIds)
+                .then(ServerResponse.noContent().build())
+                .onErrorResume(errorHandlerUtil::handle);
+    }
+
     private Mono<List<Long>> leerIds(ServerRequest request) {
         return Mono.justOrEmpty(request.queryParam(PARAMETRO_IDS))
                 .map(tecnologiaDtoMapper::toIds)

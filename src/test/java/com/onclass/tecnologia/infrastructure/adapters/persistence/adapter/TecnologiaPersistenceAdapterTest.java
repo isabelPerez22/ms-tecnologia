@@ -21,6 +21,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -124,6 +126,32 @@ class TecnologiaPersistenceAdapterTest {
 
         // When / Then
         StepVerifier.create(adapter.findAllByIds(ids))
+                .expectErrorMatches(errorBaseDeDatos::equals)
+                .verify();
+    }
+
+    @Test
+    void deleteAllByIds_conIds_eliminaTodosEnUnaSolaLlamada() {
+        // Given
+        List<Long> ids = List.of(1L, 2L);
+        when(tecnologiaRepository.deleteAllById(ids)).thenReturn(Mono.empty());
+
+        // When / Then
+        StepVerifier.create(adapter.deleteAllByIds(ids))
+                .verifyComplete();
+        verify(tecnologiaRepository).deleteAllById(ids);
+        verifyNoMoreInteractions(tecnologiaRepository);
+    }
+
+    @Test
+    void deleteAllByIds_cuandoLaBaseDeDatosFalla_propagaElError() {
+        // Given
+        List<Long> ids = List.of(1L);
+        IllegalStateException errorBaseDeDatos = new IllegalStateException("conexión perdida");
+        when(tecnologiaRepository.deleteAllById(ids)).thenReturn(Mono.error(errorBaseDeDatos));
+
+        // When / Then
+        StepVerifier.create(adapter.deleteAllByIds(ids))
                 .expectErrorMatches(errorBaseDeDatos::equals)
                 .verify();
     }
