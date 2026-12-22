@@ -13,8 +13,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -85,5 +88,43 @@ class TecnologiaPersistenceAdapterTest {
         StepVerifier.create(adapter.existsByNombre(NOMBRE))
                 .expectNext(true)
                 .verifyComplete();
+    }
+
+    @Test
+    void findAllByIds_conIdsExistentes_retornaLosModelos() {
+        // Given
+        List<Long> ids = List.of(1L, 2L);
+        when(tecnologiaRepository.findAllById(ids)).thenReturn(Flux.just(
+                new TecnologiaEntity(1L, NOMBRE, DESCRIPCION),
+                new TecnologiaEntity(2L, "Python", DESCRIPCION)));
+
+        // When / Then
+        StepVerifier.create(adapter.findAllByIds(ids))
+                .expectNext(new Tecnologia(1L, NOMBRE, DESCRIPCION), new Tecnologia(2L, "Python", DESCRIPCION))
+                .verifyComplete();
+    }
+
+    @Test
+    void findAllByIds_sinCoincidencias_completaVacio() {
+        // Given
+        List<Long> ids = List.of(99L);
+        when(tecnologiaRepository.findAllById(ids)).thenReturn(Flux.empty());
+
+        // When / Then
+        StepVerifier.create(adapter.findAllByIds(ids))
+                .verifyComplete();
+    }
+
+    @Test
+    void findAllByIds_cuandoLaBaseDeDatosFalla_propagaElError() {
+        // Given
+        List<Long> ids = List.of(1L);
+        IllegalStateException errorBaseDeDatos = new IllegalStateException("conexión perdida");
+        when(tecnologiaRepository.findAllById(ids)).thenReturn(Flux.error(errorBaseDeDatos));
+
+        // When / Then
+        StepVerifier.create(adapter.findAllByIds(ids))
+                .expectErrorMatches(errorBaseDeDatos::equals)
+                .verify();
     }
 }

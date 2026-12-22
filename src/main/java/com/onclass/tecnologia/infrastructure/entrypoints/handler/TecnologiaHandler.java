@@ -14,10 +14,14 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class TecnologiaHandler {
+
+    public static final String PARAMETRO_IDS = "ids";
 
     private final TecnologiaServicePort tecnologiaServicePort;
     private final TecnologiaDtoMapper tecnologiaDtoMapper;
@@ -32,6 +36,24 @@ public class TecnologiaHandler {
                 .doOnNext(tecnologia -> log.info("Tecnología registrada con id {}", tecnologia.id()))
                 .flatMap(tecnologia -> crearRespuestaCreada(request, tecnologia))
                 .onErrorResume(errorHandlerUtil::handle);
+    }
+
+    public Mono<ServerResponse> consultarTecnologiasPorIds(ServerRequest request) {
+        return leerIds(request)
+                .flatMapMany(tecnologiaServicePort::consultarTecnologiasPorIds)
+                .map(tecnologiaDtoMapper::toResumenResponse)
+                .collectList()
+                .flatMap(tecnologias -> ServerResponse.ok()
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .bodyValue(tecnologias))
+                .onErrorResume(errorHandlerUtil::handle);
+    }
+
+    private Mono<List<Long>> leerIds(ServerRequest request) {
+        return Mono.justOrEmpty(request.queryParam(PARAMETRO_IDS))
+                .map(tecnologiaDtoMapper::toIds)
+                .onErrorMap(NumberFormatException.class, error -> new BusinessException(TechnicalMessage.INVALID_IDS))
+                .defaultIfEmpty(List.of());
     }
 
     private Mono<ServerResponse> crearRespuestaCreada(ServerRequest request, Tecnologia tecnologia) {
