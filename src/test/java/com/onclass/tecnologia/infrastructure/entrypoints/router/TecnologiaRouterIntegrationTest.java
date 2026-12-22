@@ -6,6 +6,7 @@ import com.onclass.tecnologia.domain.model.Tecnologia;
 import com.onclass.tecnologia.infrastructure.adapters.persistence.entity.TecnologiaEntity;
 import com.onclass.tecnologia.infrastructure.adapters.persistence.repository.TecnologiaRepository;
 import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaRequest;
+import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaResumenResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -20,7 +21,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.test.StepVerifier;
 
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static com.onclass.tecnologia.infrastructure.entrypoints.handler.TecnologiaHandler.PARAMETRO_IDS;
 import static com.onclass.tecnologia.infrastructure.entrypoints.router.TecnologiaRouter.TECNOLOGIAS_PATH;
+import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -28,6 +34,7 @@ class TecnologiaRouterIntegrationTest {
 
     private static final String NOMBRE = "Java";
     private static final String DESCRIPCION = "Lenguaje de programación orientado a objetos";
+    private static final long ID_INEXISTENTE = Long.MAX_VALUE;
 
     @Autowired
     private ApplicationContext applicationContext;
@@ -122,6 +129,92 @@ class TecnologiaRouterIntegrationTest {
     }
 
     @Test
+    void consultarTecnologiasPorIds_conIdsExistentes_responde200SoloConLasSolicitadas() {
+        // Given
+        long idJava = guardar(NOMBRE);
+        long idPython = guardar("Python");
+        guardar("Go");
+
+        // When / Then
+        consultar(idJava + "," + idPython)
+                .expectStatus().isOk()
+                .expectBodyList(TecnologiaResumenResponse.class)
+                .value(tecnologias -> assertThat(tecnologias).containsExactlyInAnyOrder(
+                        new TecnologiaResumenResponse(idJava, NOMBRE),
+                        new TecnologiaResumenResponse(idPython, "Python")));
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_conIdExistente_respondeSoloIdYNombre() {
+        // Given
+        long id = guardar(NOMBRE);
+
+        // When / Then
+        consultar(String.valueOf(id))
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].id").isEqualTo(id)
+                .jsonPath("$[0].nombre").isEqualTo(NOMBRE)
+                .jsonPath("$[0].descripcion").doesNotExist();
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_conAlgunIdInexistente_loOmiteDeLaRespuesta() {
+        // Given
+        long id = guardar(NOMBRE);
+
+        // When / Then
+        consultar(id + "," + ID_INEXISTENTE)
+                .expectStatus().isOk()
+                .expectBodyList(TecnologiaResumenResponse.class)
+                .isEqualTo(List.of(new TecnologiaResumenResponse(id, NOMBRE)));
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_conIdRepetido_retornaLaTecnologiaUnaSolaVez() {
+        // Given
+        long id = guardar(NOMBRE);
+
+        // When / Then
+        consultar(id + "," + id)
+                .expectStatus().isOk()
+                .expectBodyList(TecnologiaResumenResponse.class)
+                .isEqualTo(List.of(new TecnologiaResumenResponse(id, NOMBRE)));
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_sinCoincidencias_responde200ConListaVacia() {
+        consultar(String.valueOf(ID_INEXISTENTE))
+                .expectStatus().isOk()
+                .expectBody()
+                .json("[]");
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_sinParametroIds_responde400() {
+        verificarError(webTestClient.get().uri(TECNOLOGIAS_PATH).exchange(), TechnicalMessage.INVALID_IDS);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "abc", "1,abc", "1,,2", "1,", "1.5", "9223372036854775808"})
+    void consultarTecnologiasPorIds_conIdsVaciosONoNumericos_responde400(String ids) {
+        verificarError(consultar(ids), TechnicalMessage.INVALID_IDS);
+    }
+
+    @Test
+    void documentacionOpenApi_exponeLaOperacionConsultarTecnologiasPorIds() {
+        webTestClient.get().uri("/v3/api-docs")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].get.operationId").isEqualTo("consultarTecnologiasPorIds")
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].get.parameters[0].name").isEqualTo(PARAMETRO_IDS)
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].get.responses['200']").exists()
+                .jsonPath("$.paths['" + TECNOLOGIAS_PATH + "'].get.responses['400']").exists();
+    }
+
+    @Test
     void documentacionOpenApi_exponeLaOperacionRegistrarTecnologia() {
         webTestClient.get().uri("/v3/api-docs")
                 .exchange()
@@ -138,6 +231,20 @@ class TecnologiaRouterIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(request)
                 .exchange();
+    }
+
+    private WebTestClient.ResponseSpec consultar(String ids) {
+        return webTestClient.get()
+                .uri(uri -> uri.path(TECNOLOGIAS_PATH).queryParam(PARAMETRO_IDS, ids).build())
+                .exchange();
+    }
+
+    private long guardar(String nombre) {
+        AtomicLong id = new AtomicLong();
+        StepVerifier.create(tecnologiaRepository.save(new TecnologiaEntity(null, nombre, DESCRIPCION)))
+                .assertNext(guardada -> id.set(guardada.id()))
+                .verifyComplete();
+        return id.get();
     }
 
     private static void verificarError(WebTestClient.ResponseSpec respuesta, TechnicalMessage esperado) {

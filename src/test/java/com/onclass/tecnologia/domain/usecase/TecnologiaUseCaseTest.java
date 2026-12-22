@@ -12,8 +12,11 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -169,6 +172,54 @@ class TecnologiaUseCaseTest {
     @Test
     void registrarTecnologia_conNombreYDescripcionInvalidos_reportaPrimeroElNombre() {
         verificarFallaSinTocarPersistencia(tecnologia(null, null), TechnicalMessage.INVALID_NOMBRE);
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_conIdsExistentes_retornaLasTecnologias() {
+        // Given
+        List<Long> ids = List.of(1L, 2L);
+        Tecnologia java = new Tecnologia(1L, NOMBRE_VALIDO, DESCRIPCION_VALIDA);
+        Tecnologia python = new Tecnologia(2L, "Python", DESCRIPCION_VALIDA);
+        when(tecnologiaPersistencePort.findAllByIds(ids)).thenReturn(Flux.just(java, python));
+
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.consultarTecnologiasPorIds(ids))
+                .expectNext(java, python)
+                .verifyComplete();
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_sinCoincidencias_completaVacio() {
+        // Given
+        List<Long> ids = List.of(99L);
+        when(tecnologiaPersistencePort.findAllByIds(ids)).thenReturn(Flux.empty());
+
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.consultarTecnologiasPorIds(ids))
+                .verifyComplete();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void consultarTecnologiasPorIds_conIdsNulosOVacios_fallaConIdsInvalidos(List<Long> ids) {
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.consultarTecnologiasPorIds(ids))
+                .expectErrorSatisfies(error -> assertError(error, TechnicalMessage.INVALID_IDS))
+                .verify();
+        verifyNoInteractions(tecnologiaPersistencePort);
+    }
+
+    @Test
+    void consultarTecnologiasPorIds_cuandoLaPersistenciaFalla_propagaElError() {
+        // Given
+        List<Long> ids = List.of(1L);
+        IllegalStateException errorPersistencia = new IllegalStateException("conexión perdida");
+        when(tecnologiaPersistencePort.findAllByIds(ids)).thenReturn(Flux.error(errorPersistencia));
+
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.consultarTecnologiasPorIds(ids))
+                .expectErrorMatches(errorPersistencia::equals)
+                .verify();
     }
 
     private void verificarFallaSinTocarPersistencia(Tecnologia tecnologia, TechnicalMessage esperado) {
