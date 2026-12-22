@@ -29,10 +29,20 @@ public class TecnologiaUseCase implements TecnologiaServicePort {
 
     @Override
     public Flux<Tecnologia> consultarTecnologiasPorIds(List<Long> ids) {
+        return validarIds(ids)
+                .flatMapMany(tecnologiaPersistencePort::findAllByIds);
+    }
+
+    @Override
+    public Mono<Void> eliminarTecnologiasPorIds(List<Long> ids) {
+        return validarIds(ids)
+                .flatMap(tecnologiaPersistencePort::deleteAllByIds);
+    }
+
+    private static Mono<List<Long>> validarIds(List<Long> ids) {
         return Mono.justOrEmpty(ids)
                 .filter(idsRecibidos -> !idsRecibidos.isEmpty())
-                .switchIfEmpty(Mono.error(() -> new BusinessException(TechnicalMessage.INVALID_IDS)))
-                .flatMapMany(tecnologiaPersistencePort::findAllByIds);
+                .switchIfEmpty(Mono.error(() -> new BusinessException(TechnicalMessage.INVALID_IDS)));
     }
 
     private static Tecnologia normalizar(Tecnologia tecnologia) {

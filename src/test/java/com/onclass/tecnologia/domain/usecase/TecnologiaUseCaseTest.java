@@ -222,6 +222,41 @@ class TecnologiaUseCaseTest {
                 .verify();
     }
 
+    @Test
+    void eliminarTecnologiasPorIds_conIds_delegaEnLaPersistenciaYCompleta() {
+        // Given
+        List<Long> ids = List.of(1L, 2L);
+        when(tecnologiaPersistencePort.deleteAllByIds(ids)).thenReturn(Mono.empty());
+
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.eliminarTecnologiasPorIds(ids))
+                .verifyComplete();
+        verify(tecnologiaPersistencePort).deleteAllByIds(ids);
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    void eliminarTecnologiasPorIds_conIdsNulosOVacios_fallaConIdsInvalidos(List<Long> ids) {
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.eliminarTecnologiasPorIds(ids))
+                .expectErrorSatisfies(error -> assertError(error, TechnicalMessage.INVALID_IDS))
+                .verify();
+        verifyNoInteractions(tecnologiaPersistencePort);
+    }
+
+    @Test
+    void eliminarTecnologiasPorIds_cuandoLaPersistenciaFalla_propagaElError() {
+        // Given
+        List<Long> ids = List.of(1L);
+        IllegalStateException errorPersistencia = new IllegalStateException("conexión perdida");
+        when(tecnologiaPersistencePort.deleteAllByIds(ids)).thenReturn(Mono.error(errorPersistencia));
+
+        // When / Then
+        StepVerifier.create(tecnologiaUseCase.eliminarTecnologiasPorIds(ids))
+                .expectErrorMatches(errorPersistencia::equals)
+                .verify();
+    }
+
     private void verificarFallaSinTocarPersistencia(Tecnologia tecnologia, TechnicalMessage esperado) {
         // When / Then
         StepVerifier.create(tecnologiaUseCase.registrarTecnologia(tecnologia))

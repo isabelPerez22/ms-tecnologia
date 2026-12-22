@@ -14,4 +14,9 @@ public interface TecnologiaServicePort {
      * Retorna las tecnologías encontradas; los ids que no existen se omiten.
      */
     Flux<Tecnologia> consultarTecnologiasPorIds(List<Long> ids);
+
+    /**
+     * Elimina las tecnologías con los ids dados. Es idempotente: los ids que no existen se ignoran.
+     */
+    Mono<Void> eliminarTecnologiasPorIds(List<Long> ids);
 }
