@@ -27,6 +27,7 @@ public class TecnologiaHandler {
         return request.bodyToMono(TecnologiaRequest.class)
                 .switchIfEmpty(Mono.error(() -> new BusinessException(TechnicalMessage.INVALID_REQUEST)))
                 .map(tecnologiaDtoMapper::toModel)
+                //registrarTecnologia en interfaz de TecnologiaServicePort
                 .flatMap(tecnologiaServicePort::registrarTecnologia)
                 .doOnNext(tecnologia -> log.info("Tecnología registrada con id {}", tecnologia.id()))
                 .flatMap(tecnologia -> crearRespuestaCreada(request, tecnologia))

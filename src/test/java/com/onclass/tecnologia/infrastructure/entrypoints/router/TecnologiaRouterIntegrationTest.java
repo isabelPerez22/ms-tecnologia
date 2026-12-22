@@ -1,24 +1,29 @@
 package com.onclass.tecnologia.infrastructure.entrypoints.router;
 
+import com.onclass.tecnologia.TestcontainersConfiguration;
 import com.onclass.tecnologia.domain.enums.TechnicalMessage;
 import com.onclass.tecnologia.domain.model.Tecnologia;
+import com.onclass.tecnologia.infrastructure.adapters.persistence.entity.TecnologiaEntity;
 import com.onclass.tecnologia.infrastructure.adapters.persistence.repository.TecnologiaRepository;
 import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.test.StepVerifier;
 
 import static com.onclass.tecnologia.infrastructure.entrypoints.router.TecnologiaRouter.TECNOLOGIAS_PATH;
 
 @SpringBootTest
-@ActiveProfiles("test")
+@Import(TestcontainersConfiguration.class)
 class TecnologiaRouterIntegrationTest {
 
     private static final String NOMBRE = "Java";
@@ -61,8 +66,22 @@ class TecnologiaRouterIntegrationTest {
         registrar(new TecnologiaRequest(NOMBRE, DESCRIPCION)).expectStatus().isCreated();
 
         // When / Then
-        verificarError(registrar(new TecnologiaRequest(NOMBRE.toUpperCase(), DESCRIPCION)),
+        verificarError(registrar(new TecnologiaRequest("JAVA", DESCRIPCION)),
                 TechnicalMessage.TECNOLOGIA_ALREADY_EXISTS);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {NOMBRE, "JAVA"})
+    void guardarPorRepositorio_conNombreYaExistente_lanzaDuplicateKeyException(String nombreDuplicado) {
+        // Given
+        StepVerifier.create(tecnologiaRepository.save(new TecnologiaEntity(null, NOMBRE, DESCRIPCION)))
+                .expectNextCount(1)
+                .verifyComplete();
+
+        // When / Then
+        StepVerifier.create(tecnologiaRepository.save(new TecnologiaEntity(null, nombreDuplicado, DESCRIPCION)))
+                .expectError(DuplicateKeyException.class)
+                .verify();
     }
 
     @Test
