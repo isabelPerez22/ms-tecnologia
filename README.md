@@ -29,7 +29,7 @@ Swagger UI: http://localhost:8081/swagger-ui.html
 ## Pruebas
 
 ```bash
-./gradlew clean build      # tests unitarios + integración (H2 en modo MySQL, no requiere Docker)
+./gradlew clean build      # tests unitarios + integración (Testcontainers con MySQL 8, requiere Docker en ejecución)
 ```
 
 Reporte de cobertura: `build/reports/jacoco/test/html/index.html`.

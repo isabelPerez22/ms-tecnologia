@@ -19,6 +19,7 @@ public class TecnologiaUseCase implements TecnologiaServicePort {
                 .switchIfEmpty(Mono.error(() -> new BusinessException(TechnicalMessage.INVALID_REQUEST)))
                 .map(TecnologiaUseCase::normalizar)
                 .flatMap(TecnologiaUseCase::validar)
+                // verificarNombreDisponible en TecnologiaPersistenceAdapter infra adapter
                 .flatMap(this::verificarNombreDisponible)
                 .flatMap(tecnologiaPersistencePort::save);
     }
