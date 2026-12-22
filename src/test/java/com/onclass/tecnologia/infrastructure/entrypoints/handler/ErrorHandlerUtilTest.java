@@ -11,6 +11,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.web.reactive.function.server.EntityResponse;
 import org.springframework.web.reactive.function.server.ServerResponse;
+import org.springframework.web.server.ServerWebInputException;
+import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -35,6 +37,20 @@ class ErrorHandlerUtilTest {
         // Un valor distinto de INTERNAL_ERROR distingue este caso del genérico
         verificarRespuesta(new TechnicalException(TechnicalMessage.TECNOLOGIA_NOT_FOUND),
                 404, "TEC-404", "Tecnología no encontrada");
+        assertThat(output).doesNotContain("Error no controlado");
+    }
+
+    @Test
+    void cuerpoIlegibleResponde400ConSolicitudInvalida(CapturedOutput output) {
+        verificarRespuesta(new ServerWebInputException("JSON malformado"),
+                400, "TEC-400", "La solicitud no es válida");
+        assertThat(output).doesNotContain("Error no controlado");
+    }
+
+    @Test
+    void mediaTypeNoSoportadoResponde400ConSolicitudInvalida(CapturedOutput output) {
+        verificarRespuesta(new UnsupportedMediaTypeStatusException("text/plain"),
+                400, "TEC-400", "La solicitud no es válida");
         assertThat(output).doesNotContain("Error no controlado");
     }
 
