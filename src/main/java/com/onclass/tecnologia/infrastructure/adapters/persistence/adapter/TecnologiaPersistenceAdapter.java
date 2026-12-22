@@ -10,7 +10,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 @Slf4j
 @Component
@@ -30,6 +33,12 @@ public class TecnologiaPersistenceAdapter implements TecnologiaPersistencePort {
     @Override
     public Mono<Boolean> existsByNombre(String nombre) {
         return tecnologiaRepository.existsByNombreIgnoreCase(nombre);
+    }
+
+    @Override
+    public Flux<Tecnologia> findAllByIds(List<Long> ids) {
+        return tecnologiaRepository.findAllById(ids)
+                .map(tecnologiaEntityMapper::toModel);
     }
 
     private BusinessException aNombreDuplicado(DuplicateKeyException error) {

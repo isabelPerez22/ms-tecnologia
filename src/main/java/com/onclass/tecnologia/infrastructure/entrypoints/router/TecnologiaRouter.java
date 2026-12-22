@@ -4,8 +4,13 @@ import com.onclass.tecnologia.domain.model.Tecnologia;
 import com.onclass.tecnologia.infrastructure.entrypoints.dto.ErrorResponse;
 import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaRequest;
 import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaResponse;
+import com.onclass.tecnologia.infrastructure.entrypoints.dto.TecnologiaResumenResponse;
 import com.onclass.tecnologia.infrastructure.entrypoints.handler.TecnologiaHandler;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.Explode;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
@@ -58,11 +63,41 @@ public class TecnologiaRouter {
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
                                     @ApiResponse(responseCode = "500", description = "Error interno",
                                             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+                            })),
+            @RouterOperation(
+                    path = TECNOLOGIAS_PATH,
+                    method = RequestMethod.GET,
+                    produces = MediaType.APPLICATION_JSON_VALUE,
+                    beanClass = TecnologiaHandler.class,
+                    beanMethod = "consultarTecnologiasPorIds",
+                    operation = @Operation(
+                            operationId = "consultarTecnologiasPorIds",
+                            summary = "Consultar tecnologías por ids",
+                            description = "Retorna id y nombre de las tecnologías encontradas. "
+                                    + "Los ids que no existen se omiten; si no hay ninguna, la lista es vacía.",
+                            tags = {TAG_TECNOLOGIAS},
+                            parameters = @Parameter(
+                                    name = TecnologiaHandler.PARAMETRO_IDS,
+                                    in = ParameterIn.QUERY,
+                                    required = true,
+                                    description = "Ids separados por comas",
+                                    example = "1,2,3",
+                                    explode = Explode.FALSE,
+                                    array = @ArraySchema(schema = @Schema(type = "integer", format = "int64"))),
+                            responses = {
+                                    @ApiResponse(responseCode = "200", description = "Tecnologías encontradas",
+                                            content = @Content(array = @ArraySchema(
+                                                    schema = @Schema(implementation = TecnologiaResumenResponse.class)))),
+                                    @ApiResponse(responseCode = "400", description = "Parámetro ids ausente, vacío o no numérico",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+                                    @ApiResponse(responseCode = "500", description = "Error interno",
+                                            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
                             }))
     })
     public RouterFunction<ServerResponse> tecnologiaRoutes(TecnologiaHandler tecnologiaHandler) {
         return RouterFunctions.route()
                 .POST(TECNOLOGIAS_PATH, tecnologiaHandler::registrarTecnologia)
+                .GET(TECNOLOGIAS_PATH, tecnologiaHandler::consultarTecnologiasPorIds)
                 .build();
     }
 }
