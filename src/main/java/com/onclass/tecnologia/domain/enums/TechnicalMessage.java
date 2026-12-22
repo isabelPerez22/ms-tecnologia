@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum TechnicalMessage {
 
+    INVALID_REQUEST("TEC-400", "La solicitud no es válida", 400),
     TECNOLOGIA_ALREADY_EXISTS("TEC-409", "La tecnología ya existe", 409),
     INVALID_NOMBRE("TEC-400-1", "El nombre es obligatorio y máximo 50 caracteres", 400),
     INVALID_DESCRIPCION("TEC-400-2", "La descripción es obligatoria y máximo 90 caracteres", 400),
