@@ -6,7 +6,10 @@ import com.onclass.tecnologia.domain.exception.BusinessException;
 import com.onclass.tecnologia.domain.model.Tecnologia;
 import com.onclass.tecnologia.domain.spi.TecnologiaPersistencePort;
 import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.util.List;
 
 @RequiredArgsConstructor
 public class TecnologiaUseCase implements TecnologiaServicePort {
@@ -22,6 +25,14 @@ public class TecnologiaUseCase implements TecnologiaServicePort {
                 // verificarNombreDisponible en TecnologiaPersistenceAdapter infra adapter
                 .flatMap(this::verificarNombreDisponible)
                 .flatMap(tecnologiaPersistencePort::save);
+    }
+
+    @Override
+    public Flux<Tecnologia> consultarTecnologiasPorIds(List<Long> ids) {
+        return Mono.justOrEmpty(ids)
+                .filter(idsRecibidos -> !idsRecibidos.isEmpty())
+                .switchIfEmpty(Mono.error(() -> new BusinessException(TechnicalMessage.INVALID_IDS)))
+                .flatMapMany(tecnologiaPersistencePort::findAllByIds);
     }
 
     private static Tecnologia normalizar(Tecnologia tecnologia) {
